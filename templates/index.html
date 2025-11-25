@@ -1,0 +1,225 @@
+<!--
+    Azure Visitor Monitor - Dashboard Template
+    ===========================================
+    This is the main dashboard HTML template that displays visitor analytics.
+    It uses Flask's Jinja2 templating engine and Chart.js for visualizations.
+    
+    Structure:
+    1. Header with logo and action buttons
+    2. Statistics cards showing key metrics
+    3. Interactive charts (hourly and daily)
+    4. Top pages table
+    5. Status footer
+    
+    The page auto-refreshes data every 5 seconds via JavaScript.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <!-- Character encoding for proper text rendering -->
+    <meta charset="UTF-8">
+    
+    <!-- Responsive viewport settings for mobile devices -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    <!-- Page title shown in browser tab -->
+    <title>Azure Visitor Monitor - Real-time Analytics</title>
+    
+    <!-- Link to custom CSS stylesheet using Flask's url_for to generate proper path -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    
+    <!-- Chart.js library from CDN for creating interactive charts -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+    <!-- Main container for the entire dashboard -->
+    <div class="container">
+        
+        <!-- Header Section - Logo, title, and control buttons -->
+        <header class="header">
+            <!-- Logo and title area -->
+            <div class="logo">
+                <!-- SVG logo with Azure-themed gradient (blue shades) -->
+                <svg width="32" height="32" viewBox="0 0 32 32" fill="none">
+                    <!-- Background rectangle with rounded corners -->
+                    <rect width="32" height="32" rx="6" fill="url(#gradient)"/>
+                    <!-- Simple geometric shape (triangle) -->
+                    <path d="M16 8L24 20H8L16 8Z" fill="white" opacity="0.9"/>
+                    <!-- Gradient definition for Azure colors -->
+                    <defs>
+                        <linearGradient id="gradient" x1="0" y1="0" x2="32" y2="32">
+                            <stop offset="0%" stop-color="#0078D4"/>   <!-- Azure blue -->
+                            <stop offset="100%" stop-color="#00BCF2"/> <!-- Light Azure blue -->
+                        </linearGradient>
+                    </defs>
+                </svg>
+                <h1>Azure Visitor Monitor</h1>
+            </div>
+            
+            <!-- Action buttons area -->
+            <div class="header-actions">
+                <!-- Time filter buttons (Note: currently decorative, functionality could be added) -->
+                <button class="time-filter active" data-filter="24h">Last 24h</button>
+                <button class="time-filter" data-filter="7d">Last 7d</button>
+                
+                <!-- Manual refresh button -->
+                <button class="refresh-btn" id="refreshBtn">
+                    <!-- Refresh icon (circular arrows) -->
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+                        <path d="M13.65 2.35A7.5 7.5 0 0 0 2.5 8H1a9 9 0 0 1 15-6.65V0h1.5v4.5H13V3h2.65a7.48 7.48 0 0 0-2zM2.35 13.65A7.5 7.5 0 0 0 13.5 8H15a9 9 0 0 1-15 6.65V16H0v-4.5h4.5V13H1.85a7.48 7.48 0 0 0 .5.65z"/>
+                    </svg>
+                    Refresh
+                </button>
+            </div>
+        </header>
+
+        <!-- Statistics Grid - Four key metric cards -->
+        <div class="stats-grid">
+            
+            <!-- Card 1: Total Visitors (all-time count) -->
+            <div class="stat-card">
+                <!-- Icon: Multiple people (representing total visitors) -->
+                <div class="stat-icon total">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                        <circle cx="9" cy="7" r="4"/>
+                        <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+                    </svg>
+                </div>
+                <div class="stat-content">
+                    <div class="stat-label">Total Visitors</div>
+                    <!-- Value updated by JavaScript from API -->
+                    <div class="stat-value" id="totalVisitors">0</div>
+                    <!-- Trend indicator (currently static, could be calculated) -->
+                    <div class="stat-change positive">+12.5% from last period</div>
+                </div>
+            </div>
+
+            <!-- Card 2: Today's Visitors -->
+            <div class="stat-card">
+                <!-- Icon: Calendar (representing today) -->
+                <div class="stat-icon today">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                        <line x1="16" y1="2" x2="16" y2="6"/>
+                        <line x1="8" y1="2" x2="8" y2="6"/>
+                        <line x1="3" y1="10" x2="21" y2="10"/>
+                    </svg>
+                </div>
+                <div class="stat-content">
+                    <div class="stat-label">Today's Visitors</div>
+                    <div class="stat-value" id="todayVisitors">0</div>
+                    <div class="stat-change positive">+8.2% vs yesterday</div>
+                </div>
+            </div>
+
+            <!-- Card 3: This Week's Visitors -->
+            <div class="stat-card">
+                <!-- Icon: Activity line (representing weekly trend) -->
+                <div class="stat-icon week">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+                    </svg>
+                </div>
+                <div class="stat-content">
+                    <div class="stat-label">This Week</div>
+                    <div class="stat-value" id="weekVisitors">0</div>
+                    <div class="stat-change positive">+15.3% from last week</div>
+                </div>
+            </div>
+
+            <!-- Card 4: Unique Visitors (by IP address) -->
+            <div class="stat-card">
+                <!-- Icon: Single person (representing unique users) -->
+                <div class="stat-icon unique">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                        <circle cx="12" cy="7" r="4"/>
+                    </svg>
+                </div>
+                <div class="stat-content">
+                    <div class="stat-label">Unique Visitors</div>
+                    <div class="stat-value" id="uniqueVisitors">0</div>
+                    <div class="stat-change neutral">Unique IPs tracked</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Charts Section - Visual representations of traffic data -->
+        <div class="charts-section">
+            
+            <!-- Large chart: Hourly visitor requests (24-hour view) -->
+            <div class="chart-card large">
+                <div class="chart-header">
+                    <h2>Visitor Requests</h2>
+                    <!-- Legend explaining what the chart shows -->
+                    <div class="chart-legend">
+                        <span class="legend-item">
+                            <span class="legend-dot" style="background: #0078D4"></span>
+                            Requests
+                        </span>
+                    </div>
+                </div>
+                <!-- Canvas element where Chart.js draws the line chart -->
+                <div class="chart-container">
+                    <canvas id="requestsChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Regular chart: Daily visitor traffic (7-day view) -->
+            <div class="chart-card">
+                <div class="chart-header">
+                    <h2>Daily Traffic</h2>
+                </div>
+                <!-- Canvas element where Chart.js draws the bar chart -->
+                <div class="chart-container">
+                    <canvas id="dailyChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Top Pages Table - Shows most popular endpoints -->
+        <div class="table-card">
+            <div class="table-header">
+                <h2>Top Pages</h2>
+                <span class="table-subtitle">Most visited endpoints</span>
+            </div>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Request Path</th>    <!-- URL path (e.g., /, /test) -->
+                            <th>Requests</th>        <!-- Number of times visited -->
+                            <th class="text-right">Trend</th> <!-- Trend indicator -->
+                        </tr>
+                    </thead>
+                    <!-- Table body populated by JavaScript -->
+                    <tbody id="topPagesTable">
+                        <tr>
+                            <td colspan="3" class="text-center">Loading...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Status Footer - System status and last update time -->
+        <footer class="footer">
+            <!-- Status indicator showing system health -->
+            <div class="status-indicator">
+                <span class="status-dot"></span> <!-- Green pulsing dot (CSS animated) -->
+                <span>System Operational</span>
+            </div>
+            <!-- Timestamp of last data refresh -->
+            <div class="footer-text">
+                Last updated: <span id="lastUpdate">-</span>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Load custom JavaScript for dashboard functionality -->
+    <!-- This handles chart initialization, data fetching, and updates -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
